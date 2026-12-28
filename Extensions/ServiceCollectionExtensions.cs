@@ -11,6 +11,9 @@ namespace KurdStudio.AdminApi.Extensions;
 
 public static class ServiceCollectionExtensions
 {
+    // HMAC-SHA256 needs a key of at least 256 bits.
+    private const int MinimumSecretBytes = 32;
+
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)
     {
         // Data
@@ -40,8 +43,13 @@ public static class ServiceCollectionExtensions
         var jwtSettings = configuration.GetSection("JwtSettings");
         services.Configure<JwtSettings>(jwtSettings);
 
-        var secret = jwtSettings["Secret"]
-            ?? throw new InvalidOperationException("JWT Secret not configured");
+        var secret = jwtSettings["Secret"];
+        if (string.IsNullOrWhiteSpace(secret) || Encoding.UTF8.GetByteCount(secret) < MinimumSecretBytes)
+        {
+            throw new InvalidOperationException(
+                "JwtSettings:Secret must be set to at least 32 bytes. " +
+                "Use user secrets in development or the JwtSettings__Secret environment variable in production.");
+        }
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
@@ -64,13 +72,16 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    public static IServiceCollection AddCorsPolicy(this IServiceCollection services)
+    public static IServiceCollection AddCorsPolicy(this IServiceCollection services, IConfiguration configuration)
     {
+        var origins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+            ?? ["http://localhost:4300", "https://localhost:4300"];
+
         services.AddCors(options =>
         {
             options.AddDefaultPolicy(policy =>
             {
-                policy.WithOrigins("http://localhost:4300", "https://localhost:4300")
+                policy.WithOrigins(origins)
                       .AllowAnyMethod()
                       .AllowAnyHeader()
                       .AllowCredentials();

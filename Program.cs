@@ -32,3 +32,5 @@ app.MapApiEndpoints();
 app.MapGet("/", () => Results.Ok(new { Status = "Healthy", Service = "Kurd Studio Admin API" }));
 
 app.Run();
+
+public partial class Program;
